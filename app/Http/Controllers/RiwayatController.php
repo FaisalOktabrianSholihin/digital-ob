@@ -6,6 +6,7 @@ use App\Models\Area;
 use App\Models\Submission;
 use App\Models\User;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Storage;
 
 class RiwayatController extends Controller
 {
@@ -47,5 +48,14 @@ class RiwayatController extends Controller
         $submission->load(['area.formTemplate', 'user', 'items']);
 
         return view('riwayat.show', ['s' => $submission]);
+    }
+
+    /** Foto bukti: disimpan privat, hanya bisa dilihat yang berhak melihat laporannya. */
+    public function foto(Submission $submission)
+    {
+        abort_if(auth()->user()->role === 'petugas' && $submission->user_id !== auth()->id(), 403);
+        abort_unless($submission->foto && Storage::disk('local')->exists($submission->foto), 404);
+
+        return Storage::disk('local')->response($submission->foto);
     }
 }

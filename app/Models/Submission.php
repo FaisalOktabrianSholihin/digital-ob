@@ -9,7 +9,11 @@ class Submission extends Model
 {
     public const SHIFT = ['pagi' => 'Pagi', 'siang' => 'Siang', 'mingguan' => 'Mingguan'];
 
-    protected $fillable = ['area_id', 'user_id', 'tanggal', 'periode', 'shift', 'catatan'];
+    protected $fillable = ['area_id', 'user_id', 'tanggal', 'periode', 'shift', 'catatan', 'foto'];
+
+    /** Batas jam shift (menit sejak 00:00, WIB): pagi 05.00–11.00, siang 11.01–17.00 */
+    public const JAM_PAGI = [5 * 60, 11 * 60];          // 05:00 s/d 11:00
+    public const JAM_SIANG = [11 * 60 + 1, 17 * 60];    // 11:01 s/d 17:00
 
     /** Kunci periode: harian = 2026-11-26, mingguan = 2026-W48 */
     public static function periode(string $frekuensi, ?Carbon $waktu = null): string
@@ -19,10 +23,35 @@ class Submission extends Model
         return $frekuensi === 'mingguan' ? $waktu->format('o-\WW') : $waktu->toDateString();
     }
 
-    /** Shift default berdasarkan jam: sebelum jam 12 = pagi */
-    public static function shiftSekarang(): string
+    /** Shift yang sedang berlaku. null = di luar jam kerja (sebelum 05.00 / setelah 17.00) */
+    public static function shiftSekarang(?Carbon $waktu = null): ?string
     {
-        return now()->hour < 12 ? 'pagi' : 'siang';
+        $waktu ??= now();
+        $menit = $waktu->hour * 60 + $waktu->minute;
+
+        if ($menit >= self::JAM_PAGI[0] && $menit <= self::JAM_PAGI[1]) {
+            return 'pagi';
+        }
+        if ($menit >= self::JAM_SIANG[0] && $menit <= self::JAM_SIANG[1]) {
+            return 'siang';
+        }
+
+        return null;
+    }
+
+    /** Apakah batas waktu shift hari ini sudah lewat (untuk status "Terlewat" di dashboard) */
+    public static function batasLewat(string $shift, ?Carbon $waktu = null): bool
+    {
+        $waktu ??= now();
+        $menit = $waktu->hour * 60 + $waktu->minute;
+        $batas = $shift === 'pagi' ? self::JAM_PAGI[1] : self::JAM_SIANG[1];
+
+        return $menit > $batas;
+    }
+
+    public function getFotoUrlAttribute(): ?string
+    {
+        return $this->foto ? route('riwayat.foto', $this) : null;
     }
 
     public function area()

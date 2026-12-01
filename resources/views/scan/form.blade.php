@@ -11,25 +11,30 @@
 @endphp
 <div class="mx-auto max-w-3xl space-y-5">
 
-    {{-- Pilih shift --}}
-    @if (count($shifts) > 1)
-        <div class="grid grid-cols-2 gap-2 rounded-2xl bg-white p-1.5 shadow-sm ring-1 ring-slate-200">
-            @foreach ($shifts as $s)
-                <a href="{{ route('scan.form', [$area->token, 'shift' => $s]) }}"
-                   class="flex items-center justify-center gap-2 rounded-xl py-3 text-sm font-bold transition {{ $s === $shift ? 'bg-gradient-to-r from-brand-600 to-'.config('ui.accent', 'green').'-600 text-white shadow' : 'text-slate-600 hover:bg-slate-50' }}">
-                    <i data-lucide="{{ $s === 'pagi' ? 'sunrise' : 'sunset' }}" class="h-4 w-4"></i>{{ \App\Models\Submission::SHIFT[$s] }}
-                    @if ($terisi->has($s))<i data-lucide="circle-check" class="h-4 w-4"></i>@endif
-                </a>
-            @endforeach
-        </div>
-    @endif
-
     <x-ui.banner icon="qr-code">
-        <p class="text-xs font-semibold uppercase tracking-wider text-brand-200">{{ $area->frekuensi === 'mingguan' ? 'Pembersihan mingguan' : 'Shift '.\App\Models\Submission::SHIFT[$shift] }} · {{ now()->translatedFormat('l, d F Y') }}</p>
+        <p class="text-xs font-semibold uppercase tracking-wider text-brand-200">{{ $area->frekuensi === 'mingguan' ? 'Pembersihan mingguan' : ($shift ? 'Shift '.\App\Models\Submission::SHIFT[$shift].($shift === 'pagi' ? ' (05.00–11.00)' : ' (11.01–17.00)') : 'Di luar jam pengisian') }} · {{ now()->translatedFormat('l, d F Y') }}</p>
         <h2 class="mt-1 text-2xl font-extrabold">{{ $area->nama }}</h2>
         <p class="mt-1 text-sm text-brand-200">Petugas: {{ auth()->user()->name }}</p>
     </x-ui.banner>
 
+    @if ($tutup)
+        <div class="rounded-2xl border border-amber-200 bg-amber-50 p-5 text-sm text-amber-800">
+            <div class="flex items-start gap-3">
+                <i data-lucide="clock" class="mt-0.5 h-5 w-5 shrink-0"></i>
+                <div>
+                    <p class="font-bold">Form checklist sedang ditutup</p>
+                    <p class="mt-1">Pengisian hanya bisa dilakukan pada jam kerja:</p>
+                    <ul class="mt-1 list-disc pl-5">
+                        <li>Pagi: 05.00 – 11.00 WIB</li>
+                        <li>Siang: 11.01 – 17.00 WIB</li>
+                    </ul>
+                    <p class="mt-2">Sekarang pukul {{ now()->format('H:i') }} WIB.</p>
+                </div>
+            </div>
+        </div>
+    @endif
+
+    @unless ($tutup)
     @if ($existing)
         <div class="flex items-start gap-3 rounded-2xl border border-emerald-200 bg-emerald-50 p-4 text-sm text-emerald-800">
             <i data-lucide="circle-check" class="mt-0.5 h-5 w-5 shrink-0"></i>
@@ -40,7 +45,7 @@
     @if ($errors->any())
         <div class="flex items-start gap-3 rounded-2xl border border-rose-200 bg-rose-50 p-4 text-sm text-rose-700">
             <i data-lucide="circle-alert" class="mt-0.5 h-5 w-5 shrink-0"></i>
-            <div>Checklist belum bisa disimpan. Lengkapi item yang ditandai merah di bawah.</div>
+            <div>Checklist belum bisa disimpan. Lengkapi item yang ditandai merah dan pastikan foto bukti sudah diunggah.</div>
         </div>
     @endif
 
@@ -66,7 +71,9 @@
         </x-ui.card>
     @endif
 
-    <form method="POST" action="{{ route('scan.simpan', $area->token) }}" x-data="{ st: @js($awal), semua() { Object.keys(this.st).forEach(k => this.st[k] = 'ok') }, get terisi() { return Object.values(this.st).filter(v => v).length } }">
+    <form method="POST" action="{{ route('scan.simpan', $area->token) }}" enctype="multipart/form-data"
+          x-data="{ st: @js($awal), foto: null, semua() { Object.keys(this.st).forEach(k => this.st[k] = 'ok') }, get terisi() { return Object.values(this.st).filter(v => v).length },
+                    pilihFoto(e) { const f = e.target.files[0]; this.foto = f ? URL.createObjectURL(f) : null } }">
         @csrf
         <input type="hidden" name="shift" value="{{ $shift }}">
 
@@ -105,6 +112,23 @@
             @endforeach
         </x-ui.card>
 
+        <x-ui.card title="Foto Bukti" subtitle="Upload 1 foto hasil pekerjaan setelah checklist selesai" icon="camera" class="mt-5">
+            <input id="foto" type="file" name="foto" accept="image/*" @change="pilihFoto($event)"
+                   class="block w-full text-sm text-slate-600 file:mr-3 file:rounded-lg file:border-0 file:bg-brand-600 file:px-4 file:py-2.5 file:text-sm file:font-bold file:text-white hover:file:bg-brand-700">
+            @error('foto')<p class="mt-2 text-xs font-medium text-rose-600">{{ $message }}</p>@enderror
+
+            <template x-if="foto">
+                <img :src="foto" alt="Pratinjau foto" class="mt-3 max-h-72 w-full rounded-xl object-contain ring-1 ring-slate-200">
+            </template>
+
+            @if ($existing?->foto)
+                <div x-show="!foto" class="mt-3">
+                    <p class="mb-2 text-xs font-semibold text-slate-500">Foto tersimpan (pilih foto baru bila ingin menggantinya)</p>
+                    <img src="{{ $existing->foto_url }}" alt="Foto bukti" class="max-h-72 w-full rounded-xl object-contain ring-1 ring-slate-200">
+                </div>
+            @endif
+        </x-ui.card>
+
         <x-ui.card class="mt-5">
             <label class="lbl" for="catatan">Catatan tambahan (opsional)</label>
             <textarea id="catatan" name="catatan" rows="2" class="field" placeholder="Mis. stok sabun hampir habis">{{ old('catatan', $existing?->catatan) }}</textarea>
@@ -115,5 +139,6 @@
             <x-ui.button icon="save">{{ $existing ? 'Perbarui Checklist' : 'Simpan Checklist' }}</x-ui.button>
         </div>
     </form>
+    @endunless
 </div>
 @endsection

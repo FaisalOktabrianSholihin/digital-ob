@@ -62,6 +62,7 @@ Route::middleware('auth')->group(function () {
     Route::middleware('role:admin,pimpinan,petugas')->group(function () {
         Route::get('/riwayat', [RiwayatController::class, 'index'])->name('riwayat.index');
         Route::get('/riwayat/{submission}', [RiwayatController::class, 'show'])->name('riwayat.show');
+        Route::get('/riwayat/{submission}/foto', [RiwayatController::class, 'foto'])->name('riwayat.foto');
     });
 
     // Tugas khusus (pimpinan memberi tugas per wilayah, petugas menyelesaikan)

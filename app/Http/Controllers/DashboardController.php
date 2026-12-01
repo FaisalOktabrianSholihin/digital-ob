@@ -46,7 +46,7 @@ class DashboardController extends Controller
             } elseif ($tanggal->gt(today())) {
                 $lewat = false;
             } else {
-                $lewat = $shift === 'pagi' ? now()->hour >= 12 : now()->hour >= 17;
+                $lewat = Submission::batasLewat($shift);
             }
 
             return ['status' => $lewat ? 'terlewat' : 'belum', 'sub' => null];

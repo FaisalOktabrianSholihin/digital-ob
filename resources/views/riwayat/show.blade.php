@@ -49,6 +49,14 @@
         @endforeach
     </div>
 
+    @if ($s->foto)
+        <x-ui.card title="Foto Bukti" icon="camera">
+            <a href="{{ $s->foto_url }}" target="_blank" rel="noopener">
+                <img src="{{ $s->foto_url }}" alt="Foto bukti {{ $s->area->nama }}" class="max-h-96 w-full rounded-xl object-contain ring-1 ring-slate-200">
+            </a>
+        </x-ui.card>
+    @endif
+
     @if ($s->catatan)
         <x-ui.card title="Catatan Petugas" icon="message-square-text"><p class="text-sm text-slate-700">{{ $s->catatan }}</p></x-ui.card>
     @endif
